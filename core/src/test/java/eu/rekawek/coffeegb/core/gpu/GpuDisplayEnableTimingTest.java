@@ -114,6 +114,38 @@ public class GpuDisplayEnableTimingTest {
     }
 
     @Test
+    public void dmgMode2SpritePollsStraddleTheHblankEdgeWithoutHalt() {
+        // Wilbert Pol's intr_2_mode0_timing_sprites*_nops rounds B and A
+        // sample FF41 one machine cycle apart. SCX=4 first diverges at X=1.
+        for (int scx = 0; scx <= 4; scx++) {
+            Fixture fixture = new Fixture(1, false, false);
+            fixture.gpu.setByte(0xff40, 0);
+            fixture.gpu.setByte(0xff43, scx);
+            fixture.oam.setByte(0xfe00, 16);
+            fixture.oam.setByte(0xfe01, scx == 4 ? 1 : 0);
+            fixture.gpu.setByte(0xff40, 0x93);
+            fixture.stat.setByte(StatRegister.ADDRESS, 0x20);
+
+            int earlyRead = scx == 0 || scx == 4 ? 260 : 264;
+            fixture.advanceTo(1, earlyRead);
+            assertEquals(Mode.HBlank, fixture.gpu.getMode());
+            fixture.stat.captureCpuStatReadPhase(false, false, false);
+            assertEquals("early SCX=" + scx, Mode.PixelTransfer.ordinal(),
+                    fixture.stat.getByte(StatRegister.ADDRESS) & 3);
+
+            if (scx == 0) {
+                // Original Mooneye uses HALT and reads at the same dot as round B.
+                fixture.stat.captureCpuStatReadPhase(false, false, true);
+                assertEquals(Mode.HBlank.ordinal(), fixture.stat.getByte(StatRegister.ADDRESS) & 3);
+            }
+            fixture.advanceTo(1, earlyRead + 4);
+            fixture.stat.captureCpuStatReadPhase(false, false, false);
+            assertEquals("late SCX=" + scx, Mode.HBlank.ordinal(),
+                    fixture.stat.getByte(StatRegister.ADDRESS) & 3);
+        }
+    }
+
+    @Test
     public void dmgLowerFineScxSpriteLatchReleasesTwoDotsBeforeModeZeroEdge() {
         Fixture fixture = new Fixture(1, false, false);
         fixture.gpu.setByte(0xff40, 0x00);
