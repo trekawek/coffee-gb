@@ -54,6 +54,14 @@ tile offsets 5-7, chains of same-X sprites adding 6 T each. Sprite pixels are me
 into a separate 8-pixel object FIFO that pops in lockstep with the background FIFO, so
 sprites hanging off the left edge are clipped by the discarded pops.
 
+On DMG sprite lines, a CPU read of STAT can still report mode 3 after the internal
+handoff to HBlank. With only the mode-2 STAT source enabled, Wilbert Pol's
+`intr_2_mode0_timing_sprites*_nops` tests require mode 3 through the HBlank
+interrupt edge. For example, with SCX=0 and one sprite at OAM X=0, reads at dots
+260 and 264 return modes 3 and 0. The original Mooneye HALT variant already reads
+mode 0 at dot 260. Coffee GB uses the recent HALT wake phase to distinguish these
+CPU samples, leaving the VRAM/OAM locks and interrupt timing unchanged.
+
 ## STAT interrupt line
 
 One level line; the IF flag (LCDC bit) is set only on its **rising edge** — this yields "STAT

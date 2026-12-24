@@ -3553,6 +3553,16 @@ public class Gpu implements AddressSpace, StatefulComponent<Gpu> {
                                    boolean ordinaryHaltWakePhase,
                                    boolean oneCycleOrdinaryHaltWakePhase,
                                    boolean recentOrdinaryHaltWakePhase) {
+        if (!gbc && mode == Mode.HBlank && !performanceScanlineLine
+                && hblankIntFrom != Integer.MAX_VALUE && ticksInLine <= hblankIntFrom
+                && !recentOrdinaryHaltWakePhase
+                && statRegister.isMode2InterruptSourceOnly()
+                && lcdc.isObjDisplayEffective() && pixelTransferPhase.hasObjectsOnLine()) {
+            // After a mode-2 IRQ in a NOP stream, FF41 still reads mode 3
+            // through the sprite line's HBlank interrupt edge (Wilbert Pol).
+            // The HALT variant in Mooneye samples the ordinary mode latch.
+            return Mode.PixelTransfer.ordinal();
+        }
         if (gbc && !dmgCompatValue
                 && statRegister.isMode2InterruptSourceOnly()) {
             if (speedModeValue == 1
